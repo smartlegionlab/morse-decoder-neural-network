@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Morse Decoder Neural Network</title>
+    <meta name="description" content="Interactive Morse Decoder Neural Network. A from-scratch MLP (10 -> 16 -> 36) in pure JavaScript that learns the International Morse code and decodes your key presses with realistic telegraph sound.">
+    <link rel="stylesheet" href="css/morse-decoder-neural-network.css">
+</head>
+<body>
+<header class="site-head">
+    <h1 class="site-title">Morse Decoder <span class="hi">Neural Network</span><sup class="warn">v1.0.0</sup></h1>
+    <p class="site-sub">Interactive machine learning. A from-scratch MLP (10 -&gt; 16 -&gt; 36) in pure JavaScript
+        that learns the International Morse code and decodes your key presses live, with real telegraph sound.</p>
+    <div class="head-btns">
+        <a href="https://github.com/smartlegionlab/morse-decoder-neural-network" target="_blank" rel="noopener">Repo</a>
+        <a href="https://smartlegionlab.github.io/interactive.html" target="_blank" rel="noopener">Projects</a>
+        <button type="button" onclick="openModal('helpModal')">? Help</button>
+        <button type="button" onclick="openModal('aboutModal')">About</button>
+    </div>
+</header>
+<div class="workspace">
+    <div class="panel">
+        <h3>1. Morse Key</h3>
+        <div class="keys">
+            <button type="button" class="key-btn dot" id="dotKey" onpointerdown="pressDot()" onpointerup="releaseDot()" onpointerleave="releaseDot()">.</button>
+            <button type="button" class="key-btn dash" id="dashKey" onpointerdown="pressDash()" onpointerup="releaseDash()" onpointerleave="releaseDash()">-</button>
+        </div>
+        <div class="keys-sub">
+            <button type="button" class="btn-info" onclick="commitLetter()">Space</button>
+            <button type="button" class="btn-info" onclick="backspace()">Del</button>
+            <button type="button" class="btn-red" onclick="clearAll()">Clear</button>
+        </div>
+        <div class="code-line" id="codeLine"></div>
+        <div class="prediction" id="predText">Answer: -</div>
+        <div class="word-label">decoded word</div>
+        <div class="word-line" id="wordLine"></div>
+        <div class="stats" id="datasetStats">Morse table: 36 symbols (A-Z, 0-9)</div>
+        <div class="toast" id="toast"></div>
+        <div class="hint">A = dot · S = dash · Space = letter · X = del · C = clear</div>
+    </div>
+    <div class="panel">
+        <h3>2. Network Brain (10 → 16 → 36)</h3>
+        <div class="canvas-area"><canvas id="netCanvas" width="640" height="470"></canvas></div>
+        <div class="btn-group">
+            <button type="button" class="btn-primary" id="trainBtn" onclick="toggleTrain()">Start Training</button>
+            <button type="button" class="btn-green" onclick="trainEpochs(600)">Fast Learn</button>
+            <button type="button" class="btn-red" onclick="resetNetwork()">Reset</button>
+        </div>
+        <div class="btn-group">
+            <span class="model-lbl">learning rate</span>
+            <button type="button" class="lr-btn" data-lr="0.5" onclick="setLR(0.5,this)">Med</button>
+            <button type="button" class="lr-btn" data-lr="0.9" onclick="setLR(0.9,this)">Fast</button>
+            <button type="button" class="lr-btn active" data-lr="0.25" onclick="setLR(0.25,this)">Precise</button>
+        </div>
+        <div class="btn-group">
+            <span class="model-lbl">optimizer</span>
+            <button type="button" class="opt-btn" data-opt="adam" onclick="setOpt('adam',this)">Adam</button>
+            <button type="button" class="opt-btn active" data-opt="sgd" onclick="setOpt('sgd',this)">SGD</button>
+        </div>
+        <div class="btn-group">
+            <span class="model-lbl">model</span>
+            <button type="button" class="btn-info" onclick="exportModel()">Export</button>
+            <button type="button" class="btn-info" onclick="importModel()">Import</button>
+            <input type="file" id="modelFile" accept="application/json" style="display:none" onchange="onImportFile(event)">
+        </div>
+        <div class="stats" id="trainStats">Epoch: 0 | Loss: - | Acc: 0%</div>
+        <div class="hint">5 left groups = dot / dash pairs · right grid = 36 letters &amp; digits</div>
+    </div>
+    <div class="panel">
+        <h3>3. Learning Curve &amp; Guesses</h3>
+        <div class="canvas-area"><canvas id="lossCanvas" width="300" height="230"></canvas></div>
+        <div class="stats" id="lossStats">Current: - | Best: -</div>
+        <div class="guess-head">top guesses</div>
+        <div class="top-guesses" id="topGuesses"></div>
+        <div class="ref-head">morse reference</div>
+        <div class="ref" id="refTable"></div>
+        <div class="hint">green = loss (falls) · dashed blue = accuracy · decoded word on the left</div>
+    </div>
+</div>
+<div class="modal-overlay" id="helpModal">
+    <div class="modal">
+        <button type="button" class="modal-close" onclick="closeModal(this)">&#10005;</button>
+        <h3>How to Use</h3>
+        <ol>
+            <li>Press the big <b class="accent">dot .</b> and <b class="accent">dash -</b> keys (or keyboard <b>A</b> / <b>S</b>) - each press sounds like a real telegraph key.</li>
+            <li>The network guesses the letter live, with the top 3 candidates in panel 3.</li>
+            <li>Press <b class="accent">Space</b> (or the space bar) to commit the current code into the decoded word.</li>
+            <li><b class="accent">X</b> deletes the last symbol, <b class="accent">C</b> clears everything.</li>
+            <li>Press <b class="accent">Fast Learn</b> - the net memorizes all 36 Morse codes to 100% and stops.</li>
+            <li><b class="accent">Export / Import</b> saves and loads the trained brain as a JSON file.</li>
+        </ol>
+    </div>
+</div>
+<div class="modal-overlay" id="aboutModal">
+    <div class="modal">
+        <button type="button" class="modal-close" onclick="closeModal(this)">&#10005;</button>
+        <h3>About</h3>
+        <div class="ab-head">
+            <div class="ab-name">Morse Decoder Neural Network</div>
+            <div class="ab-ver">version 1.0.0</div>
+        </div>
+        <p><b>Morse Decoder Neural Network</b> is a real multilayer perceptron written from scratch in pure JavaScript: 10 inputs (5 Morse slots, each encoded as a dot/dash pair) -&gt; 16 sigmoid hidden neurons -&gt; 36 softmax outputs (A-Z and 0-9).</p>
+        <p><b>Loss:</b> cross-entropy with softmax, trained by mini-batch SGD with momentum (default) or Adam. Training stops automatically at 100%.</p>
+        <p><b>The dataset</b> is the complete International Morse table, encoded with blank padding, so the network answers live for any dot-dash sequence of up to 5 symbols.</p>
+        <p><b>Sound:</b> a native Web Audio engine synthesizes dit, dah and the mechanical key click on every press - no samples, everything generated live.</p>
+        <div class="ab-meta">
+            <div><b>Author:</b> Alexander Suvorov</div>
+            <div><b>License:</b> BSD 3-Clause</div>
+            <div><b>Repository:</b> <a href="https://github.com/smartlegionlab/morse-decoder-neural-network" target="_blank" rel="noopener">github.com/smartlegionlab/morse-decoder-neural-network</a></div>
+        </div>
+    </div>
+</div>
+<footer class="site-foot">
+    <p>&#169; 2026 <a href="https://github.com/smartlegionlab" target="_blank" rel="noopener">Smart Legion Lab</a> |
+        <a href="https://github.com/smartlegionlab/morse-decoder-neural-network" target="_blank" rel="noopener">Repository</a> |
+        <a href="https://smartlegionlab.github.io/interactive/morse-decoder-neural-network.html" target="_blank" rel="noopener">Site</a></p>
+</footer>
+<script src="js/morse-decoder-neural-network.js"></script>
+</body>
+</html>
